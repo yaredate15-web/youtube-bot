@@ -66,40 +66,46 @@ def duration_of(path):
 
 
 def download_clips(keywords, wanted):
-    headers = {"Authorization": os.environ["PEXELS_API_KEY"]}
-    per_keyword = max(2, wanted // len(keywords) + 1)
+    per_keyword = max(3, wanted // len(keywords) + 1)
     seen, files = set(), []
 
     for word in keywords:
         reply = requests.get(
-            "https://api.pexels.com/videos/search",
-            headers=headers,
-            params={"query": word, "orientation": "landscape",
-                    "per_page": per_keyword},
+            "https://pixabay.com/api/videos/",
+            params={"key": os.environ["PIXABAY_API_KEY"],
+                    "q": word[:100], "per_page": per_keyword,
+                    "safesearch": "true"},
             timeout=30,
         )
-        reply.raise_for_status()
+        if not reply.ok:
+            # Do not print the URL: it contains the API key.
+            raise RuntimeError(
+                f"Pixabay error {reply.status_code}: {reply.text[:200]}")
 
-        for video in reply.json().get("videos", []):
-            if video["id"] in seen or len(files) >= wanted:
+        added = 0
+        for video in reply.json().get("hits", []):
+            if (video["id"] in seen or len(files) >= wanted
+                    or added >= per_keyword):
                 continue
-            options = [f for f in video["video_files"]
-                       if f.get("file_type") == "video/mp4"
-                       and (f.get("width") or 0) >= 1280]
+            options = [f for f in video["videos"].values()
+                       if f.get("url")
+                       and (f.get("width") or 0) >= 1280
+                       and f["width"] > (f.get("height") or 0)]
             if not options:
                 continue
             best = min(options, key=lambda f: f["width"])
             path = WORK / f"raw_{video['id']}.mp4"
-            with requests.get(best["link"], stream=True, timeout=120) as r:
+            with requests.get(best["url"], stream=True, timeout=120) as r:
                 r.raise_for_status()
                 with open(path, "wb") as out:
                     for chunk in r.iter_content(1024 * 1024):
                         out.write(chunk)
             seen.add(video["id"])
             files.append(path)
+            added += 1
 
     if not files:
-        raise RuntimeError("No video clips found on Pexels")
+        raise RuntimeError("No video clips found on Pixabay")
     return files
 
 
@@ -155,7 +161,7 @@ def upload(data, video):
         "snippet": {
             "title": data["title"][:100],
             "description": data["description"]
-                           + "\n\nStock footage: Pexels",
+                           + "\n\nStock footage: Pixabay (pixabay.com)",
             "tags": data["tags"][:10],
             "categoryId": "27",
         },
