@@ -9,7 +9,7 @@ import requests
 WORK = Path("output")
 TOPICS = Path("topics.txt")
 VOICE = os.getenv("VOICE") or "en-US-GuyNeural"
-MODEL = os.getenv("GEMINI_MODEL") or "gemini-flash-latest"
+MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.8-flash"
 PRIVACY = os.getenv("PRIVACY") or "private"
 MADE_FOR_KIDS = False  # change to True if your videos are made for children
 CLIP_SECONDS = 10
