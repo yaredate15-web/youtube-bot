@@ -1,0 +1,47 @@
+name: Daily video
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * *"   # 06:00 UTC = 09:00 Addis Ababa
+
+permissions:
+  contents: write
+
+concurrency: daily-video
+
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements.txt
+      - run: python bot.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: |
+            output/final.mp4
+            output/video_info.json
+          retention-days: 3
+      - name: Save remaining topics
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --quiet topics.txt && exit 0
+          git commit -m "Remove used topic" topics.txt
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --quiet topics.txt && exit 0
+          git commit -m "Remove used topic" topics.txt
+          git push
